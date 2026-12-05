@@ -99,6 +99,17 @@ input[type=search]{width:100%;font:inherit;padding:9px 11px;border:1px solid var
 .perf{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
 .perf div{background:var(--accent-soft);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--muted)}
 .perf b{display:block;font-size:18px;font-family:var(--num);color:var(--ink)}
+.top3{background:var(--card);border:2px solid var(--accent);border-radius:14px;padding:10px 12px;margin-bottom:12px}
+.top3 h2{font-size:14px;margin:0 0 6px}
+.top3 .r{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
+.top3 .r:first-of-type{border-top:0}
+.top3 .rk{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--accent);color:var(--on-accent);flex:none}
+.top3 .bd{flex:1;min-width:0}
+.top3 .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top3 .why{font-size:11.5px;color:var(--muted)}
+.top3 .sc{text-align:right;font-size:11px;color:var(--muted);line-height:1.1}
+.top3 .sc b{display:block;font-size:18px;color:var(--ink);font-family:var(--num)}
+.top3 .warn{font-size:11.5px;color:#9a6700;margin-top:4px}
 .more{display:block;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-top:4px}
 </style>
 </head>
@@ -127,7 +138,7 @@ const store = {
 };
 const state = { secPeriod: store.get('secPeriod', 'm1'), sector: null, tab: store.get('tab', 'pass'), filters: new Set(), sort: store.get('sort', 'rs'), q: '', limit: 60 };
 let stars = new Set(store.get('stars', []));
-let D = null, HIST = {};
+let D = null, HIST = {}, EXCL = {};
 const norm = s => String(s ?? '').normalize('NFKC').toLowerCase();
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sgn = (v, d = 1, unit = '%') => v == null ? '—' : `<span class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v.toFixed(d)}${unit}</span>`;
@@ -212,6 +223,98 @@ function plan(i) {
     <span class="st">${st}</span></div>`;
 }
 
+// 総合スコア（100点満点）：ミネルヴィニ（SEPA）の重要度に沿った配点
+//   足切り：トレンドテンプレート8/8 かつ ピボットの-3%〜+5%
+//   VCP・ベースの質30 / リーダー性25 / ブレイクの出来高15 / リスクの小ささ15 / 業績10 / ステージの若さ5
+//   足切りのRSは80以上（トレンドテンプレートの70より厳しく）
+const RS_MIN = 80;
+const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+
+// RSライン（個別株 ÷ TOPIX）：データに rsLineHigh / rsLead があればそれを使い、
+// なければ直近6か月の株価とTOPIX（期初比%）から計算する
+function rsLine(i) {
+  if (i.rsLineHigh != null) return { high: !!i.rsLineHigh, lead: !!i.rsLead };
+  const c = i.spark?.c, m = D.market?.spark;
+  if (!c?.length || !m?.length || c.length !== m.length) return { high: false, lead: false };
+  const line = c.map((v, k) => v == null || m[k] == null ? null : v / (100 + m[k]));
+  const vals = line.filter(v => v != null);
+  if (vals.length < 20) return { high: false, lead: false };
+  const high = line[line.length - 1] >= Math.max(...vals) * 0.995;
+  const priceMax = Math.max(...c.filter(v => v != null));
+  const lead = high && c[c.length - 1] < priceMax * 0.99;   // RSラインが株価より先に高値更新
+  return { high, lead };
+}
+// 値動きが止まった銘柄（買収・合併などで株価が張り付いている可能性）
+const frozen = i => { const last = (i.con || []).filter(v => v != null).slice(-1)[0];
+  return (last != null && last <= 2) || (i.atrPct != null && i.atrPct <= 0.5); };
+
+function longScore(i) {
+  if (!i.pivot || !i.close) return null;
+  if (frozen(i)) return null;                         // 値動き停止はトップ3から除外
+  const dte = daysTo(i); if (dte != null && dte >= 0 && dte <= 14) return null;  // 決算前14日以内は除外
+  const r = i.close / i.pivot - 1;
+  if (r < -0.03 || r > 0.05) return null;
+  if ((i.rs ?? 0) < RS_MIN) return null;              // 足切り：RS 80以上
+  const why = [];
+  let sc = 0;
+
+  // ① VCP・ベースの質（30）：収縮が段階的に小さくなる／最後の収縮が締まる／出来高の細り
+  const con = (i.con || []).filter(v => v != null);
+  let base = 0;
+  if (con.length >= 2) {
+    let steps = 0; for (let k = 1; k < con.length; k++) if (con[k] < con[k - 1]) steps++;
+    base += steps / (con.length - 1) * 10;
+  }
+  const last = con.slice(-1)[0];
+  if (last != null) base += clamp((15 - last) / 10) * 10;     // 15%以上0点 → 5%以下10点
+  if (i.dryUp != null) base += clamp((1 - i.dryUp) / 0.5) * 10; // 出来高が平均の半分まで細れば満点
+  if (i.vcp) base = Math.max(base, 20);
+  sc += clamp(base, 0, 30);
+  if (i.vcp) why.push('VCP');
+  if (last != null && last <= 10) why.push(`値幅${last.toFixed(0)}%に収縮`);
+
+  // ② リーダー性（25）：RSの高さ（最大10）＋RSラインの高値更新（最大10）＋52週高値への近さ（最大5）
+  sc += clamp(((i.rs ?? RS_MIN) - RS_MIN) / (99 - RS_MIN)) * 10;
+  const rl = rsLine(i);
+  if (rl.lead) { sc += 10; why.push('RSラインが先行して高値更新'); }
+  else if (rl.high) { sc += 7; why.push('RSライン高値更新'); }
+  sc += clamp((15 + (i.fromHigh ?? -15)) / 15) * 5;
+  if ((i.rs ?? 0) >= 90) why.push(`RS ${i.rs}`);
+
+  // ③ ブレイクの出来高（15）
+  if (i.breakout && (i.volRatio ?? 0) >= 1.4) { sc += 15; why.push(`出来高ブレイク ${i.volRatio}倍`); }
+  else if (i.breakout) { sc += 4; why.push('ブレイク（出来高不足）'); }
+
+  // ④ リスクの小ささ（15）：ピボットに近いほど損切り幅が小さく、追いかけにならない
+  sc += (1 - Math.abs(r) / 0.05) * 15;
+  why.push(r >= 0 ? '買い場（ピボット超え）' : `ピボットまで${(-r * 100).toFixed(1)}%`);
+
+  // ⑤ 業績（10）：C（四半期EPS）とA（年間EPS）。データがなければ中間の5点
+  const c = i.cs?.C, a = i.cs?.A;
+  if (c == null && a == null) sc += 5;
+  else sc += (c ? 6 : 0) + (a ? 4 : 0);
+
+  // ⑥ ステージの若さ（5）：52週安値からの上昇率が小さいほど初期のベース（100%以下で満点、300%で0点）
+  if (i.fromLow != null) sc += clamp((300 - i.fromLow) / 200) * 5;
+
+  return { sc: Math.round(clamp(sc, 0, 100)), why };
+}
+
+function top3(items) {
+  const ranked = items.filter(i => i.ttPass === 8).map(i => { const r = longScore(i); return r && { i, ...r }; })
+    .filter(Boolean).sort((a, b) => b.sc - a.sc).slice(0, 3);
+  if (!ranked.length) return '';
+  const ms = D.market?.state || '不明';
+  return `<section class="top3"><h2>総合スコア トップ3</h2>
+    ${ranked.map(({ i, sc, why }, k) => `<div class="r"><span class="rk">${k + 1}</span>
+      <div class="bd"><div class="nm">${esc(i.name)} <span class="code">${esc(i.code)}</span></div>
+      <div class="why">${why.join('・') || '—'}　買い ${yen(i.pivot)} / 損切り ${yen(i.pivot * (1 - (i.stopPct ?? 7) / 100))}</div>
+      ${i.cs ? `<div class="why">握力（CAN-SLIM）：${csCount(i)}/7文字</div>` : ''}</div>
+      <span class="sc">点<b>${sc}</b></span></div>`).join('')}
+    ${ms !== '上昇トレンド' ? `<div class="warn">⚠ 地合いが「${esc(ms)}」です。オニールは上昇トレンド以外での新規買いを勧めていません。</div>` : ''}
+    <div class="why" style="margin-top:4px">ミネルヴィニの重視点に沿った配点（VCP・ベースの質30／リーダー性25〈RS・RSライン〉／ブレイクの出来高15／リスクの小ささ15／業績10／ステージの若さ5）による機械的な順位です。RS 80以上で、ピボットの-3%〜+5%にいる銘柄だけが対象で、決算前14日以内と値動きが止まった銘柄（買収発表など）は除外しています。</div></section>`;
+}
+
 function secRank(name) {
   const x = (D.sectors || []).find(s => s.name === name);
   return x?.rank ? `（${x.rank}位）` : '';
@@ -227,6 +330,7 @@ function card(i) {
     i.newHigh && '<span class="pill">52週高値</span>', i.fund?.accelEps && '<span class="pill ok">EPS加速</span>',
     i.ud >= 1.2 && '<span class="pill">買い集め</span>', i.ud != null && i.ud <= 0.8 && '<span class="pill warn">売り抜け</span>',
     i.extended && `<span class="pill warn">伸びすぎ +${i.ext50.toFixed(0)}%</span>`,
+    frozen(i) && '<span class="pill hot">⚠ 値動き停止（買収等？）</span>',
     (d => d != null && d >= 0 && d <= 14 && `<span class="pill warn">決算まで${d}日</span>`)(daysTo(i)),
     s > 1 && `<span class="pill gray">${s}日連続</span>`, i.scale && `<span class="pill gray">${esc(i.scale)}</span>`].filter(Boolean).join('');
   return `<article class="card">
@@ -312,7 +416,7 @@ function render() {
   $('#n-pass').textContent = pass.length; $('#n-near').textContent = near.length;
   const ms = D.market?.state || '不明';
   $('#sub').innerHTML = `${D.asof.replaceAll('-', '/')} 終値（米国）・${D.count}銘柄　地合い <span class="mkt ${ms === '上昇トレンド' ? 'good' : ms.startsWith('注意') ? 'warn' : 'bad'}">${esc(ms)}</span>`;
-  if (state.tab === 'pass') m.innerHTML = list(pass);
+  if (state.tab === 'pass') m.innerHTML = top3(pass) + list(pass);
   else if (state.tab === 'near') m.innerHTML = list(near);
   else if (state.tab === 'market') m.innerHTML = marketView();
   else if (state.tab === 'sector') m.innerHTML = sectorView();
@@ -374,6 +478,8 @@ async function boot() {
     const [a, b] = await Promise.all([fetch('data/screen.json', { cache: 'no-cache' }), fetch('data/history.json', { cache: 'no-cache' })]);
     if (!a.ok) throw new Error(a.status);
     D = await a.json(); HIST = b.ok ? await b.json() : {};
+    try { const x = await fetch('data/exclude.json', { cache: 'no-cache' }); EXCL = x.ok ? await x.json() : {}; } catch { EXCL = {}; }
+    D.items = D.items.filter(i => !EXCL[i.code]);   // 買収発表などで除外した銘柄を外す（data/exclude.json）
     render();
   } catch (e) {
     $('#sub').textContent = ''; $('#main').innerHTML = `<div class="empty">データを読み込めませんでした。最初の自動実行が終わるまでお待ちください。（${esc(e.message)}）</div>`;
