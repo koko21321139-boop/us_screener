@@ -103,9 +103,13 @@ def stop_price(i):
     return i["pivot"] * (1 - pct / 100)
 
 
+FAILED = []
+
+
 def send(title, message, tags=""):
     if not TOPIC:
-        print("NTFY_TOPIC が未設定のため送信しません:", title, "\n" + message)
+        print("NTFY_TOPIC が未設定のため送信できません:", title, "\n" + message)
+        FAILED.append(title)
         return
     body = {"topic": TOPIC, "title": title, "message": message}
     if tags:
@@ -119,6 +123,7 @@ def send(title, message, tags=""):
         print("送信:", title)
     except Exception as e:
         print("送信に失敗:", e, file=sys.stderr)
+        FAILED.append(title)
 
 
 def main():
@@ -179,6 +184,10 @@ def main():
             send(f"{FLAG} ⚠ ショートの買い戻しを検討", reasons + "\n地合いが反転し始めたサインです。", "warning")
         state["cover"] = cover
 
+    if FAILED:
+        # 送れなかった通知があるときは「通知済み」の記録を残さない（次回もう一度送る）
+        sys.exit("通知を送れませんでした。GitHub の Settings → Secrets and variables → Actions に "
+                 "NTFY_TOPIC が登録されているか確認してください。")
     state["updated"] = datetime.now(JST).isoformat(timespec="minutes")
     (DATA / "notify_state.json").write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
 
