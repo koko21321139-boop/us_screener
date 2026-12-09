@@ -1,31 +1,20 @@
 {
- "asof": "2026-12-08",
+ "asof": "2026-12-09",
  "good": [
-  "FTNT",
-  "NDAQ",
-  "PK",
-  "MANH",
-  "CBOE",
-  "MAR",
-  "GEN",
-  "DGX",
-  "HLT",
-  "HST",
-  "TMO",
+  "LIVN",
+  "ABNB",
+  "LH",
   "V",
   "CHYM",
-  "PCTY",
-  "OMC",
+  "MMM",
   "PAYC",
-  "HAE",
-  "TRGP",
+  "EXPO",
+  "NDAQ",
   "MA",
-  "PG",
-  "SIGI",
-  "REGN",
-  "DIS",
-  "RGEN"
+  "CBOE",
+  "ADP",
+  "OMC"
  ],
  "signal": "attempt",
- "updated": "2026-12-09T11:25+09:00"
+ "updated": "2026-12-10T08:22+09:00"
 }
