@@ -1,20 +1,11 @@
 {
- "asof": "2026-12-09",
+ "asof": "2026-12-10",
  "good": [
+  "WMG",
   "LIVN",
-  "ABNB",
-  "LH",
-  "V",
-  "CHYM",
-  "MMM",
-  "PAYC",
-  "EXPO",
-  "NDAQ",
-  "MA",
-  "CBOE",
-  "ADP",
-  "OMC"
+  "USFD",
+  "LH"
  ],
  "signal": "attempt",
- "updated": "2026-12-10T12:00+09:00"
+ "updated": "2026-12-11T08:32+09:00"
 }
