@@ -1,20 +1,9 @@
 {
- "asof": "2026-12-14",
+ "asof": "2026-12-15",
  "good": [
   "HAE",
-  "PFGC",
-  "INCY",
-  "USFD",
-  "LIVN",
-  "WELL",
-  "V",
-  "AMGN",
-  "DIS",
-  "EXPO",
-  "SBRA",
-  "AHR",
-  "WTRG"
+  "WELL"
  ],
  "signal": "attempt",
- "updated": "2026-12-15T11:52+09:00"
+ "updated": "2026-12-16T08:26+09:00"
 }
