@@ -1,18 +1,10 @@
 {
- "asof": "2026-12-16",
+ "asof": "2026-12-17",
  "good": [
   "RVTY",
-  "HAS",
-  "HAE",
   "THC",
-  "ANET",
-  "DGX",
-  "IQV",
-  "WELL",
-  "LH",
-  "TMO",
-  "EW"
+  "DGX"
  ],
  "signal": "attempt",
- "updated": "2026-12-17T10:57+09:00"
+ "updated": "2026-12-18T07:45+09:00"
 }
