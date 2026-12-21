@@ -1,19 +1,15 @@
 {
- "asof": "2026-12-18",
+ "asof": "2026-12-21",
  "good": [
   "THC",
-  "ANET",
-  "CPAY",
+  "MEDP",
   "DGX",
-  "PANW",
+  "ARMK",
   "RVTY",
-  "NTAP",
-  "EXPO",
-  "CDW",
-  "DUOL",
-  "TLN",
-  "DRI"
+  "SYNA",
+  "ANET",
+  "PLTR"
  ],
  "signal": "go",
- "updated": "2026-12-19T10:58+09:00"
+ "updated": "2026-12-22T07:48+09:00"
 }
