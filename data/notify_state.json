@@ -1,16 +1,25 @@
 {
- "asof": "2026-12-23",
+ "asof": "2026-12-24",
  "good": [
+  "WMG",
   "ARMK",
   "DGX",
-  "SYNA",
-  "V",
-  "WMG",
+  "ANET",
+  "CVLT",
+  "GEN",
+  "TRGP",
+  "WAT",
   "RVTY",
-  "THC",
+  "SYNA",
+  "EXPO",
+  "DIS",
+  "COKE",
+  "GKOS",
   "REGN",
+  "VRSN",
+  "V",
   "MCK"
  ],
  "signal": "go",
- "updated": "2026-12-24T16:24+09:00"
+ "updated": "2026-12-25T11:35+09:00"
 }
